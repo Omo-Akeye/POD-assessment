@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense } from 'react';
 
 import { Activity, ArrowLeft, SearchX, TriangleAlert } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -12,9 +12,7 @@ import { findBreach } from '@/domain/alerts';
 import { buildChartSeries } from '@/domain/chart';
 import { DEFAULT_CONFIG, PARAMETER_LABELS } from '@/domain/config';
 import { formatReading, formatRelativeTime } from '@/domain/format';
-import { groupSeries } from '@/domain/series';
 import type { Parameter, Reading } from '@/domain/types';
-import { useReadings } from '@/hooks/queries';
 import { useDashboard } from '@/hooks/useDashboard';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useAcknowledged } from '@/state/acknowledged';
@@ -36,16 +34,8 @@ export function DeviceDetailPage() {
   const { deviceId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const { data, now, isError, retry } = useDashboard();
-  const readings = useReadings();
   const { acknowledge } = useAcknowledged();
   usePageTitle(data?.rows.find((row) => row.id === deviceId)?.name ?? 'Device');
-
-  const series = useMemo(
-    () =>
-      groupSeries((readings.data ?? []).filter((r) => r.deviceId === deviceId)).get(deviceId) ??
-      new Map<Parameter, Reading[]>(),
-    [readings.data, deviceId]
-  );
 
   const back = (
     <Link
@@ -74,6 +64,7 @@ export function DeviceDetailPage() {
     );
   }
 
+  const series = data.series.get(deviceId) ?? new Map<Parameter, readonly Reading[]>();
   const latest = [...series.values()].flatMap((values) => values.slice(-1));
   // Open on the parameter the URL asks for, else one with a problem, else the first.
   const selected =

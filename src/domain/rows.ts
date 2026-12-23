@@ -1,6 +1,6 @@
 import { findBreach } from '@/domain/alerts';
 import type { MonitoringConfig } from '@/domain/config';
-import { groupSeries } from '@/domain/series';
+import type { SeriesByDevice } from '@/domain/series';
 import { deriveStatus } from '@/domain/status';
 import type { Alert, ConnectivityStatus, Device, Reading } from '@/domain/types';
 
@@ -13,18 +13,16 @@ export interface DeviceRow extends Device {
 
 export function buildDeviceRows(
   devices: readonly Device[],
-  readings: readonly Reading[],
+  series: SeriesByDevice,
   alerts: readonly Alert[],
   now: number,
   config: MonitoringConfig
 ): DeviceRow[] {
-  const groups = groupSeries(readings);
-
   return devices.map((device) => {
     // The newest reading. Where several share a time, one outside its limit wins.
     let latest: Reading | null = null;
-    for (const series of groups.get(device.id)?.values() ?? []) {
-      const last = series.at(-1);
+    for (const readings of series.get(device.id)?.values() ?? []) {
+      const last = readings.at(-1);
       if (!last) continue;
       const threshold = config.thresholds[last.parameter];
       const breaching = threshold !== undefined && findBreach(last, threshold) !== null;

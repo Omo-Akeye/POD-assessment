@@ -6,6 +6,7 @@ import { createMockDeviceApi } from '@/data/mockApi';
 import { parseDevices, parseReadings } from '@/data/schemas';
 import { deriveAlerts } from '@/domain/alerts';
 import { DEFAULT_CONFIG } from '@/domain/config';
+import { groupSeries } from '@/domain/series';
 
 const NOW = Date.parse('2026-01-01T12:00:00.000Z');
 const options = { latencyMs: 0, failureRate: 0, intervalMs: 1000 };
@@ -66,7 +67,7 @@ describe('mock API', () => {
     const readings = await settle(api.getReadings());
 
     expect(devices).toHaveLength(10);
-    const alerts = deriveAlerts(devices, readings, NOW, DEFAULT_CONFIG);
+    const alerts = deriveAlerts(devices, groupSeries(readings), NOW, DEFAULT_CONFIG);
     expect(new Set(alerts.map((a) => a.kind))).toEqual(new Set(['threshold', 'offline']));
   });
 

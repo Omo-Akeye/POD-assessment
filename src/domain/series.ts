@@ -20,8 +20,11 @@ export function cleanSeries(readings: readonly Reading[]): Reading[] {
   return [...byTime.entries()].toSorted(([a], [b]) => a - b).map(([, reading]) => reading);
 }
 
+/** Clean series, by device ID and then parameter. */
+export type SeriesByDevice = ReadonlyMap<string, ReadonlyMap<Parameter, readonly Reading[]>>;
+
 /** Groups by device and parameter, cleaning each series. */
-export function groupSeries(readings: readonly Reading[]): Map<string, Map<Parameter, Reading[]>> {
+export function groupSeries(readings: readonly Reading[]): SeriesByDevice {
   const groups = new Map<string, Map<Parameter, Reading[]>>();
   for (const reading of readings) {
     let device = groups.get(reading.deviceId);

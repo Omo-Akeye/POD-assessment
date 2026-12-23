@@ -1,5 +1,5 @@
 import { type MonitoringConfig, PARAMETER_LABELS, type Threshold } from '@/domain/config';
-import { groupSeries } from '@/domain/series';
+import type { SeriesByDevice } from '@/domain/series';
 import { deriveStatus } from '@/domain/status';
 import type { Alert, Device, Parameter, Reading } from '@/domain/types';
 
@@ -77,22 +77,21 @@ function thresholdAlert(
 /** Critical first, then newest first. */
 export function deriveAlerts(
   devices: readonly Device[],
-  readings: readonly Reading[],
+  series: SeriesByDevice,
   now: number,
   config: MonitoringConfig,
   acknowledgedIds: ReadonlySet<string> = new Set()
 ): Alert[] {
-  const groups = groupSeries(readings);
   const found: Omit<Alert, 'acknowledged'>[] = [];
 
   for (const device of devices) {
     const connectivity = connectivityAlert(device, now, config);
     if (connectivity) found.push(connectivity);
 
-    for (const [parameter, series] of groups.get(device.id) ?? []) {
+    for (const [parameter, readings] of series.get(device.id) ?? []) {
       const threshold = config.thresholds[parameter];
       if (!threshold) continue;
-      const alert = thresholdAlert(device.id, parameter, series, threshold);
+      const alert = thresholdAlert(device.id, parameter, readings, threshold);
       if (alert) found.push(alert);
     }
   }

@@ -5,7 +5,7 @@ import { buildChartSeries } from '@/domain/chart';
 import { DEFAULT_CONFIG } from '@/domain/config';
 import { countByStatus, filterDevices, summariseSites } from '@/domain/devices';
 import { formatReading, formatRelativeTime } from '@/domain/format';
-import { cleanSeries, toChartPoints } from '@/domain/series';
+import { cleanSeries, groupSeries, toChartPoints } from '@/domain/series';
 import { deriveStatus } from '@/domain/status';
 import type { Device, Reading } from '@/domain/types';
 
@@ -31,7 +31,7 @@ const reading = (minutes: number, value: number, unit = '°C'): Reading => ({
 });
 
 const alertsFor = (devices: Device[], readings: Reading[] = []) =>
-  deriveAlerts(devices, readings, NOW, DEFAULT_CONFIG);
+  deriveAlerts(devices, groupSeries(readings), NOW, DEFAULT_CONFIG);
 
 describe('deriveStatus', () => {
   it.each([
@@ -105,7 +105,13 @@ describe('deriveAlerts', () => {
   it('keeps an alert acknowledged while the same condition lasts', () => {
     const devices = [device({ lastSeenAt: ago(15) })];
     const [first] = alertsFor(devices);
-    const [again] = deriveAlerts(devices, [], NOW + 60_000, DEFAULT_CONFIG, new Set([first.id]));
+    const [again] = deriveAlerts(
+      devices,
+      new Map(),
+      NOW + 60_000,
+      DEFAULT_CONFIG,
+      new Set([first.id])
+    );
     expect(again.acknowledged).toBe(true);
   });
 });

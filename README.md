@@ -78,7 +78,7 @@ The tests cover status, thresholds and alert timing, series clean-up, filtering,
 - Alerts and acknowledgements exist only in the browser. A reload clears acknowledgements, and other users do not see them.
 - The simulated stream never disconnects, so there is no reconnect handling to show.
 - The app keeps the newest 20,000 readings, which is a little over an hour of live updates. After that, the oldest history drops off the chart, and the start time of a long-running alert can move forward and clear its acknowledgement.
-- All readings are processed again on each update. That is fine for 10 devices, but not for thousands.
+- All readings are grouped again on each update. That is fine for 10 devices, but not for thousands.
 - It has not been tested with a screen reader or on a physical phone.
 
 ## Before production
