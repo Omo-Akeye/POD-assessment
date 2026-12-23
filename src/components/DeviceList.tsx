@@ -1,5 +1,6 @@
 import { memo } from 'react';
 
+import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { StatusBadge } from '@/components/StatusBadge';
@@ -16,14 +17,8 @@ interface ItemProps {
   status: ConnectivityStatus;
   lastSeen: string;
   reading: string;
+  parameter: string;
   alertCount: number;
-}
-
-function describeReading(reading: DeviceRow['latest']): string {
-  const value = formatReading(reading);
-  // pH values already carry their name.
-  if (!reading || reading.parameter === 'ph') return value;
-  return `${PARAMETER_LABELS[reading.parameter]}: ${value}`;
 }
 
 function toItem(row: DeviceRow, now: number): ItemProps {
@@ -33,90 +28,117 @@ function toItem(row: DeviceRow, now: number): ItemProps {
     site: row.site,
     status: row.connectivity,
     lastSeen: row.lastSeenAt === null ? 'Never' : formatRelativeTime(row.lastSeenAt, now),
-    reading: describeReading(row.latest),
+    reading: formatReading(row.latest),
+    // pH values already carry their name.
+    parameter:
+      row.latest && row.latest.parameter !== 'ph' ? PARAMETER_LABELS[row.latest.parameter] : '',
     alertCount: row.alertCount,
   };
 }
 
-function NameCell({ id, name, alertCount }: ItemProps) {
+/** The link covers its whole row or card, so all of it can be clicked. */
+function DeviceLink({ id, name }: { id: string; name: string }) {
   return (
-    <>
-      <Link to={`/devices/${id}`} className="font-medium underline">
-        {name}
-      </Link>
-      <span className="block text-xs text-slate-600">{id}</span>
-      {alertCount > 0 && (
-        <span className="mt-1 block text-xs font-semibold text-red-800">
-          <span aria-hidden="true">▲ </span>
-          {alertCount} {alertCount === 1 ? 'alert' : 'alerts'}
-        </span>
-      )}
-    </>
+    <Link to={`/devices/${id}`} className="font-semibold after:absolute after:inset-0">
+      {name}
+    </Link>
+  );
+}
+
+function AlertCount({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-offline-soft px-1.5 py-0.5 text-xs font-semibold text-offline-text">
+      <TriangleAlert aria-hidden="true" className="size-3" />
+      {count} {count === 1 ? 'alert' : 'alerts'}
+    </span>
   );
 }
 
 const TableRow = memo(function TableRow(item: ItemProps) {
   return (
-    <tr>
-      <th scope="row" className="p-3 text-left font-normal">
-        <NameCell {...item} />
+    <tr className="group relative transition hover:bg-canvas">
+      <th scope="row" className="px-5 py-3.5 text-left font-normal">
+        <span className="flex flex-wrap items-center gap-2">
+          <DeviceLink id={item.id} name={item.name} />
+          <AlertCount count={item.alertCount} />
+        </span>
+        <span className="text-xs text-muted">{item.id}</span>
       </th>
-      <td className="p-3">{item.site}</td>
-      <td className="p-3">
+      <td className="px-5 py-3.5 text-muted">{item.site}</td>
+      <td className="px-5 py-3.5">
         <StatusBadge status={item.status} />
       </td>
-      <td className="p-3">{item.lastSeen}</td>
-      <td className="p-3">{item.reading}</td>
+      <td className="px-5 py-3.5">
+        <span className="block font-semibold tabular-nums">{item.reading}</span>
+        <span className="text-xs text-muted">{item.parameter}</span>
+      </td>
+      <td className="px-5 py-3.5 whitespace-nowrap text-muted">
+        <span className="flex items-center justify-between gap-3">
+          {item.lastSeen}
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 transition group-hover:translate-x-0.5 group-hover:text-brand"
+          />
+        </span>
+      </td>
     </tr>
   );
 });
 
 const Card = memo(function Card(item: ItemProps) {
   return (
-    <li className="rounded-lg border border-slate-200 bg-white p-4">
+    <li className="relative p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <NameCell {...item} />
+          <DeviceLink id={item.id} name={item.name} />
+          <p className="text-xs text-muted">
+            {item.id} · {item.site}
+          </p>
         </div>
         <StatusBadge status={item.status} />
       </div>
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-slate-600">Site</dt>
-        <dd>{item.site}</dd>
-        <dt className="text-slate-600">Last seen</dt>
-        <dd>{item.lastSeen}</dd>
-        <dt className="text-slate-600">Latest</dt>
-        <dd>{item.reading}</dd>
-      </dl>
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <div>
+          <p className="text-lg font-bold tabular-nums">{item.reading}</p>
+          <p className="text-xs text-muted">{item.parameter}</p>
+        </div>
+        <div className="flex flex-col items-end gap-1">
+          <AlertCount count={item.alertCount} />
+          <p className="text-xs text-muted">Last seen: {item.lastSeen}</p>
+        </div>
+      </div>
     </li>
   );
 });
+
+const HEADINGS = ['Device', 'Site', 'Status', 'Latest reading', 'Last seen'];
 
 export function DeviceList({ rows, now }: { rows: DeviceRow[]; now: number }) {
   const items = rows.map((row) => toItem(row, now));
 
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
+      <div className="hidden overflow-x-auto lg:block">
         <table className="w-full text-sm">
           <caption className="sr-only">Registered devices</caption>
-          <thead className="border-b border-slate-200 bg-slate-100 text-left">
+          <thead className="border-b border-line bg-canvas text-left text-muted">
             <tr>
-              {['Device', 'Site', 'Status', 'Last seen', 'Latest reading'].map((heading) => (
-                <th key={heading} scope="col" className="p-3 font-semibold">
+              {HEADINGS.map((heading) => (
+                <th key={heading} scope="col" className="px-5 py-3 font-medium">
                   {heading}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200">
+          <tbody className="divide-y divide-line">
             {items.map((item) => (
               <TableRow key={item.id} {...item} />
             ))}
           </tbody>
         </table>
       </div>
-      <ul className="space-y-3 md:hidden">
+      <ul className="divide-y divide-line lg:hidden">
         {items.map((item) => (
           <Card key={item.id} {...item} />
         ))}

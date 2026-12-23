@@ -1,11 +1,18 @@
-import { Link } from 'react-router';
+import { BellRing, CircleCheck, Clock, RadioTower, WifiOff } from 'lucide-react';
 
 import { AlertList } from '@/components/AlertList';
+import { FleetHealth } from '@/components/FleetHealth';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
 import { ErrorState, LoadingState } from '@/components/QueryState';
-import { countByStatus } from '@/domain/devices';
+import { StatCard } from '@/components/StatCard';
+import { DEFAULT_CONFIG } from '@/domain/config';
+import { countByStatus, summariseSites } from '@/domain/devices';
 import { useDashboard } from '@/hooks/useDashboard';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useAcknowledged } from '@/state/acknowledged';
+
+const minutes = (ms: number) => Math.round(ms / 60_000);
 
 export function OverviewPage() {
   const { data, now, isError, retry } = useDashboard();
@@ -16,64 +23,79 @@ export function OverviewPage() {
 
   if (data) {
     const counts = countByStatus(data.rows.map((row) => row.connectivity));
-    const cards = [
-      { label: 'Total devices', value: data.rows.length, to: '/devices' },
-      { label: 'Online', value: counts.online, to: '/devices?status=online' },
-      { label: 'Stale', value: counts.stale, to: '/devices?status=stale' },
-      { label: 'Offline', value: counts.offline, to: '/devices?status=offline' },
-      {
-        label: 'Alerts needing attention',
-        value: data.alerts.filter((a) => !a.acknowledged).length,
-        to: '#alerts',
-      },
-    ];
+    const sites = summariseSites(data.rows);
+    const openAlerts = data.alerts.filter((a) => !a.acknowledged).length;
 
     content = (
       <>
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          {cards.map((card) => {
-            const body = (
-              <>
-                <span className="block text-sm text-slate-600">{card.label}</span>
-                <span className="block text-3xl font-bold">{card.value}</span>
-              </>
-            );
-            const className =
-              'block h-full rounded-lg border border-slate-200 bg-white p-4 hover:border-slate-400';
-            return (
-              <li key={card.label}>
-                {/* A jump within the page needs a plain anchor: the router does not scroll. */}
-                {card.to.startsWith('#') ? (
-                  <a href={card.to} className={className}>
-                    {body}
-                  </a>
-                ) : (
-                  <Link to={card.to} className={className}>
-                    {body}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <h2 id="alerts" className="mt-8 mb-3 text-lg font-semibold">
-          Alerts
-        </h2>
+        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-5">
+          <StatCard
+            label="Total devices"
+            value={data.rows.length}
+            caption={`Across ${sites.length} sites`}
+            icon={RadioTower}
+            tile="bg-brand"
+            to="/devices"
+          />
+          <StatCard
+            label="Online"
+            value={counts.online}
+            caption="Reporting normally"
+            icon={CircleCheck}
+            tile="bg-online"
+            to="/devices?status=online"
+          />
+          <StatCard
+            label="Stale"
+            value={counts.stale}
+            caption={`Quiet for ${minutes(DEFAULT_CONFIG.staleAfterMs)}+ min`}
+            icon={Clock}
+            tile="bg-stale"
+            to="/devices?status=stale"
+          />
+          <StatCard
+            label="Offline"
+            value={counts.offline}
+            caption={`Down, or quiet for ${minutes(DEFAULT_CONFIG.offlineAfterMs)}+ min`}
+            icon={WifiOff}
+            tile="bg-offline"
+            to="/devices?status=offline"
+          />
+          <div className="col-span-2 lg:col-span-1">
+            <StatCard
+              label="Alerts needing attention"
+              value={openAlerts}
+              caption="Not yet acknowledged"
+              icon={BellRing}
+              tile="bg-ink"
+              to="#alerts"
+            />
+          </div>
+        </div>
+
         {/* Read out by screen readers when live data changes the count. */}
-        <output className="sr-only">{cards[4].value} alerts need attention</output>
-        <AlertList
-          alerts={data.alerts}
-          deviceNames={new Map(data.rows.map((row) => [row.id, row.name]))}
-          now={now}
-          onAcknowledge={acknowledge}
-        />
+        <output className="sr-only">{openAlerts} alerts need attention</output>
+
+        <div className="mt-4 grid items-start gap-4 md:mt-6 md:gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Panel title="Alerts" id="alerts" flush>
+            <AlertList
+              alerts={data.alerts}
+              deviceNames={new Map(data.rows.map((row) => [row.id, row.name]))}
+              now={now}
+              onAcknowledge={acknowledge}
+            />
+          </Panel>
+          <Panel title="Status by site">
+            <FleetHealth sites={sites} />
+          </Panel>
+        </div>
       </>
     );
   }
 
   return (
     <>
-      <h1 className="mb-4 text-2xl font-bold">Overview</h1>
+      <PageHeader title="Overview" description="What is reporting, and what needs a look." />
       {content}
     </>
   );
