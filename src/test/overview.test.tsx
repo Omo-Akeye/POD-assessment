@@ -3,6 +3,7 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '@/data/api';
 import { mock, open, setupApp } from '@/test/app';
 
 setupApp();
@@ -26,6 +27,28 @@ describe('live feed', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Resume live feed' }));
     expect(await screen.findByText(/^Last data/)).toBeDefined();
+  });
+
+  it('fetches missed data on resume, and warns if that fails', async () => {
+    const api = mock();
+    let failing = false;
+    open('/', {
+      ...api,
+      getReadings: (signal) =>
+        failing ? Promise.reject(new ApiError('down')) : api.getReadings(signal),
+    });
+    await screen.findByRole('link', { name: /Active alerts/ });
+
+    failing = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Pause live feed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Resume live feed' }));
+    const refresh = await screen.findByRole('button', { name: 'Refresh again' });
+    // The data already on screen stays.
+    expect(screen.getByRole('link', { name: /Active alerts/ })).toBeDefined();
+
+    failing = false;
+    await userEvent.click(refresh);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says so when the stream goes quiet, instead of showing the current time', async () => {

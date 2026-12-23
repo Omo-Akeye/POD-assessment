@@ -1,4 +1,13 @@
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -19,6 +28,9 @@ interface LiveFeed {
   lastDataAt: number | null;
   paused: boolean;
   togglePaused: () => void;
+  /** The last refresh failed, so data from while the feed was paused may be missing. */
+  refreshFailed: boolean;
+  refresh: () => void;
 }
 
 const LiveContext = createContext<LiveFeed | null>(null);
@@ -29,6 +41,24 @@ export function LiveFeedProvider({ children }: { children: ReactNode }) {
   const [paused, setPaused] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [lastDataAt, setLastDataAt] = useState<number | null>(null);
+
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const latestRefresh = useRef(0);
+
+  // Kept here and not read from the queries, because the next live update clears their error.
+  const refresh = useCallback(() => {
+    const id = ++latestRefresh.current;
+    setRefreshFailed(false);
+    queryClient.refetchQueries({}, { throwOnError: true }).catch(() => {
+      if (id === latestRefresh.current) setRefreshFailed(true);
+    });
+  }, [queryClient]);
+
+  const togglePaused = useCallback(() => {
+    // The stream only sends new data, so fetch what was missed.
+    if (paused) refresh();
+    setPaused(!paused);
+  }, [paused, refresh]);
 
   useEffect(() => {
     if (paused) return;
@@ -55,8 +85,8 @@ export function LiveFeedProvider({ children }: { children: ReactNode }) {
   }, [api, queryClient, paused]);
 
   const value = useMemo(
-    () => ({ now, lastDataAt, paused, togglePaused: () => setPaused((current) => !current) }),
-    [now, lastDataAt, paused]
+    () => ({ now, lastDataAt, paused, togglePaused, refreshFailed, refresh }),
+    [now, lastDataAt, paused, togglePaused, refreshFailed, refresh]
   );
 
   return <LiveContext value={value}>{children}</LiveContext>;

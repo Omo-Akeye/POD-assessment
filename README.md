@@ -24,7 +24,7 @@ A commit runs lint, formatting and the type check. Commit messages follow Conven
 
 ## See the live simulation
 
-It starts on its own. New readings arrive every 5 seconds, and **Pause live feed** stops them. Pausing also stops the clock, so devices do not appear to go offline just because you paused.
+It starts on its own. New readings arrive every 5 seconds, and **Pause live feed** stops them. Pausing also stops the clock, so devices do not appear to go offline just because you paused. Resuming fetches anything that was missed, and a warning appears if that fails.
 
 Things to look for:
 

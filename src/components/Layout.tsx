@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
+import { RefreshWarning } from '@/components/RefreshWarning';
 import { DEFAULT_CONFIG } from '@/domain/config';
 import { useLiveFeed } from '@/state/live';
 
@@ -154,6 +155,7 @@ export function Layout() {
       <Sidebar />
       <div className="min-w-0 flex-1">
         <Topbar />
+        <RefreshWarning />
         <main
           id="main"
           ref={main}
