@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { deriveAlerts } from '@/domain/alerts';
 import { buildChartSeries } from '@/domain/chart';
 import { DEFAULT_CONFIG } from '@/domain/config';
-import { countByStatus, filterDevices } from '@/domain/devices';
+import { countByStatus, filterDevices, summariseSites } from '@/domain/devices';
 import { formatReading, formatRelativeTime } from '@/domain/format';
 import { cleanSeries, toChartPoints } from '@/domain/series';
 import { deriveStatus } from '@/domain/status';
@@ -119,6 +119,13 @@ describe('devices', () => {
   it('combines search and status filter', () => {
     expect(filterDevices(rows, ' IBADAN ', 'all').map((d) => d.id)).toEqual(['d2']);
     expect(filterDevices(rows, 'ibadan', 'online')).toEqual([]);
+  });
+
+  it('puts the site with the most problems first', () => {
+    expect(summariseSites(rows)).toEqual([
+      { site: 'Ibadan', total: 1, counts: { online: 0, stale: 0, offline: 1 } },
+      { site: 'Lagos', total: 1, counts: { online: 1, stale: 0, offline: 0 } },
+    ]);
   });
 
   it('counts statuses', () => {

@@ -29,3 +29,26 @@ export function countByStatus(
   for (const status of statuses) counts[status]++;
   return counts;
 }
+
+export interface SiteSummary {
+  site: string;
+  total: number;
+  counts: Record<ConnectivityStatus, number>;
+}
+
+/** Sites with the most devices not online come first. */
+export function summariseSites(
+  devices: readonly { site: string; connectivity: ConnectivityStatus }[]
+): SiteSummary[] {
+  const bySite = new Map<string, ConnectivityStatus[]>();
+  for (const { site, connectivity } of devices) {
+    bySite.set(site, [...(bySite.get(site) ?? []), connectivity]);
+  }
+  return [...bySite]
+    .map(([site, statuses]) => ({
+      site,
+      total: statuses.length,
+      counts: countByStatus(statuses),
+    }))
+    .toSorted((a, b) => b.total - b.counts.online - (a.total - a.counts.online));
+}
