@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, vi } from 'vitest';
 
@@ -22,6 +22,9 @@ export const rowNames = () =>
 
 /** Call once at the top of each file that renders the app. */
 export function setupApp() {
+  // A busy machine can take over the default 1 second to render a page.
+  configure({ asyncUtilTimeout: 5000 });
+  vi.setConfig({ testTimeout: 30_000 });
   beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     // jsdom cannot measure layout, which the chart asks for.

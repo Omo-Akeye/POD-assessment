@@ -9,21 +9,17 @@ import { open, setupApp } from '@/test/app';
 setupApp();
 
 describe('accessibility', () => {
-  it.each(['/', '/devices', '/devices/POD-002'])(
-    'has no axe violations on %s',
-    { timeout: 30_000 },
-    async (path) => {
-      const { container } = open(path);
-      await screen.findByRole('heading', { level: 1 });
-      await vi.waitFor(() => expect(screen.queryByText('Loading devices')).toBeNull());
+  it.each(['/', '/devices', '/devices/POD-002'])('has no axe violations on %s', async (path) => {
+    const { container } = open(path);
+    await screen.findByRole('heading', { level: 1 });
+    await vi.waitFor(() => expect(screen.queryByText('Loading devices')).toBeNull());
 
-      // jsdom does no layout, so contrast is checked in a real browser instead.
-      const { violations } = await axe.run(container, {
-        rules: { 'color-contrast': { enabled: false } },
-      });
-      expect(violations.map((v) => v.id)).toEqual([]);
-    }
-  );
+    // jsdom does no layout, so contrast is checked in a real browser instead.
+    const { violations } = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
 
   it('moves focus and sets the title when the page changes, but not while searching', async () => {
     open('/');

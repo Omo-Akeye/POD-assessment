@@ -8,7 +8,7 @@ import { open, setupApp } from '@/test/app';
 setupApp();
 
 describe('device detail', () => {
-  it('opens on the parameter with a problem and can switch', { timeout: 20_000 }, async () => {
+  it('opens on the parameter with a problem and can switch', async () => {
     open('/devices/POD-002');
     // The reading cards also choose what the chart shows.
     const picker = within(await screen.findByRole('group', { name: 'Latest readings' }));
