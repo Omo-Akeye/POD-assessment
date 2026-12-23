@@ -36,9 +36,13 @@ export function groupSeries(readings: readonly Reading[]): Map<string, Map<Param
   return groups;
 }
 
-/** The newest usable reading across all parameters, or null. */
-export function latestReading(readings: readonly Reading[]): Reading | null {
-  return cleanSeries(readings).at(-1) ?? null;
+/** Appends live readings, dropping the oldest beyond the limit. */
+export function mergeReadings(
+  current: readonly Reading[],
+  incoming: readonly Reading[],
+  limit: number
+): Reading[] {
+  return [...current, ...incoming].slice(-limit);
 }
 
 /** Converts a cleaned series to chart points, inserting a null where data is missing. */

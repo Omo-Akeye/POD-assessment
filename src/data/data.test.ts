@@ -78,7 +78,8 @@ describe('mock API', () => {
     unsubscribe();
     await vi.advanceTimersByTimeAsync(2000);
 
-    expect(updates).toHaveLength(2);
+    // One on connect, then one per interval.
+    expect(updates).toHaveLength(3);
     const ids = updates[0].seen.map((s) => s.deviceId);
     expect(ids).toContain('POD-001');
     expect(ids).not.toContain('POD-007');

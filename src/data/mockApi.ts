@@ -49,6 +49,7 @@ export function createMockDeviceApi({
 
   const listeners = new Set<(update: LiveUpdate) => void>();
   let timer: ReturnType<typeof setInterval> | undefined;
+  let firstTick: ReturnType<typeof setTimeout> | undefined;
 
   async function respond(signal?: AbortSignal) {
     await delay(latencyMs, signal);
@@ -103,10 +104,15 @@ export function createMockDeviceApi({
 
     subscribe(listener) {
       listeners.add(listener);
-      timer ??= setInterval(tick, intervalMs);
+      if (timer === undefined) {
+        // Like a real stream, send current values as soon as someone connects.
+        firstTick = setTimeout(tick, 0);
+        timer = setInterval(tick, intervalMs);
+      }
       return () => {
         listeners.delete(listener);
         if (listeners.size === 0) {
+          clearTimeout(firstTick);
           clearInterval(timer);
           timer = undefined;
         }

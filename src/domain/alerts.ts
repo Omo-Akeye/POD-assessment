@@ -5,7 +5,7 @@ import type { Alert, Device, Parameter, Reading } from '@/domain/types';
 
 type Breach = 'below' | 'above';
 
-function findBreach(reading: Reading, threshold: Threshold): Breach | null {
+export function findBreach(reading: Reading, threshold: Threshold): Breach | null {
   if (reading.unit !== threshold.unit) return null;
   if (threshold.min !== undefined && reading.value < threshold.min) return 'below';
   if (threshold.max !== undefined && reading.value > threshold.max) return 'above';
