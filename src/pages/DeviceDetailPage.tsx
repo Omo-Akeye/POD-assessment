@@ -13,6 +13,7 @@ import { groupSeries } from '@/domain/series';
 import type { Parameter, Reading } from '@/domain/types';
 import { useReadings } from '@/hooks/queries';
 import { useDashboard } from '@/hooks/useDashboard';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { useAcknowledged } from '@/state/acknowledged';
 
 /** The charting library is large, so it is only downloaded when a chart is shown. */
@@ -34,6 +35,7 @@ export function DeviceDetailPage() {
   const { data, now, isError, retry } = useDashboard();
   const readings = useReadings();
   const { acknowledge } = useAcknowledged();
+  usePageTitle(data?.rows.find((row) => row.id === deviceId)?.name ?? 'Device');
 
   const series = useMemo(
     () =>
@@ -161,7 +163,9 @@ export function DeviceDetailPage() {
                 , highest {Math.max(...values)}. Breaks in the line are missing data.
                 {chart.excluded > 0 && ` ${chart.excluded} readings in another unit are not shown.`}
               </figcaption>
-              <Suspense fallback={<div className="h-75 animate-pulse rounded bg-slate-100" />}>
+              <Suspense
+                fallback={<div className="h-75 rounded bg-slate-100 motion-safe:animate-pulse" />}
+              >
                 <TelemetryChart
                   points={chart.points}
                   unit={chart.unit}

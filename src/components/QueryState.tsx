@@ -3,7 +3,7 @@ export function LoadingState() {
     <output className="block space-y-3">
       <span className="sr-only">Loading devices</span>
       {[1, 2, 3, 4].map((row) => (
-        <div key={row} className="h-16 animate-pulse rounded-lg bg-slate-200" />
+        <div key={row} className="h-16 rounded-lg bg-slate-200 motion-safe:animate-pulse" />
       ))}
     </output>
   );

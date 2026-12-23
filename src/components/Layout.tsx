@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from 'react-router';
+import { useEffect, useRef } from 'react';
+
+import { NavLink, Outlet, useLocation } from 'react-router';
 
 import { useLiveFeed } from '@/state/live';
 
@@ -7,6 +9,18 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 
 export function Layout() {
   const { paused, togglePaused, now } = useLiveFeed();
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const previousPath = useRef(pathname);
+
+  // Without a page load, focus stays on the old link. Move it to the new page.
+  // Search and filter changes keep the same path, so typing is not interrupted.
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    main.current?.focus();
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
     <>
@@ -41,7 +55,7 @@ export function Layout() {
           </div>
         </div>
       </header>
-      <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+      <main id="main" ref={main} tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6">
         <Outlet />
       </main>
     </>

@@ -4,11 +4,13 @@ import { AlertList } from '@/components/AlertList';
 import { ErrorState, LoadingState } from '@/components/QueryState';
 import { countByStatus } from '@/domain/devices';
 import { useDashboard } from '@/hooks/useDashboard';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { useAcknowledged } from '@/state/acknowledged';
 
 export function OverviewPage() {
   const { data, now, isError, retry } = useDashboard();
   const { acknowledge } = useAcknowledged();
+  usePageTitle('Overview');
 
   let content = isError ? <ErrorState onRetry={retry} /> : <LoadingState />;
 
@@ -29,21 +31,36 @@ export function OverviewPage() {
     content = (
       <>
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          {cards.map((card) => (
-            <li key={card.label}>
-              <Link
-                to={card.to}
-                className="block h-full rounded-lg border border-slate-200 bg-white p-4 hover:border-slate-400"
-              >
+          {cards.map((card) => {
+            const body = (
+              <>
                 <span className="block text-sm text-slate-600">{card.label}</span>
                 <span className="block text-3xl font-bold">{card.value}</span>
-              </Link>
-            </li>
-          ))}
+              </>
+            );
+            const className =
+              'block h-full rounded-lg border border-slate-200 bg-white p-4 hover:border-slate-400';
+            return (
+              <li key={card.label}>
+                {/* A jump within the page needs a plain anchor: the router does not scroll. */}
+                {card.to.startsWith('#') ? (
+                  <a href={card.to} className={className}>
+                    {body}
+                  </a>
+                ) : (
+                  <Link to={card.to} className={className}>
+                    {body}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
         </ul>
         <h2 id="alerts" className="mt-8 mb-3 text-lg font-semibold">
           Alerts
         </h2>
+        {/* Read out by screen readers when live data changes the count. */}
+        <output className="sr-only">{cards[4].value} alerts need attention</output>
         <AlertList
           alerts={data.alerts}
           deviceNames={new Map(data.rows.map((row) => [row.id, row.name]))}

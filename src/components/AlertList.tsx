@@ -46,18 +46,16 @@ export function AlertList({ alerts, deviceNames, now, onAcknowledge }: Props) {
                 )}
               </p>
             </div>
-            {alert.acknowledged ? (
-              <span className="text-sm text-slate-600">Acknowledged</span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onAcknowledge(alert.id)}
-                aria-label={`Acknowledge alert for ${name}: ${alert.message}`}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100"
-              >
-                Acknowledge
-              </button>
-            )}
+            {/* The button stays after use, so keyboard focus is not lost. */}
+            <button
+              type="button"
+              aria-disabled={alert.acknowledged}
+              onClick={() => !alert.acknowledged && onAcknowledge(alert.id)}
+              aria-label={`${alert.acknowledged ? 'Acknowledged' : 'Acknowledge'} alert for ${name}: ${alert.message}`}
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 aria-disabled:cursor-default aria-disabled:border-transparent aria-disabled:text-slate-600 aria-disabled:hover:bg-transparent"
+            >
+              {alert.acknowledged ? 'Acknowledged' : 'Acknowledge'}
+            </button>
           </li>
         );
       })}

@@ -1,9 +1,12 @@
+import { useRef } from 'react';
+
 import { useSearchParams } from 'react-router';
 
 import { DeviceList } from '@/components/DeviceList';
 import { ErrorState, LoadingState } from '@/components/QueryState';
 import { filterDevices, type StatusFilter } from '@/domain/devices';
 import { useDashboard } from '@/hooks/useDashboard';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All statuses' },
@@ -16,6 +19,8 @@ export function DevicesPage() {
   const { data, now, isError, retry } = useDashboard();
   // Search and filter live in the URL, so they survive reload and can be shared.
   const [params, setParams] = useSearchParams();
+  const search = useRef<HTMLInputElement>(null);
+  usePageTitle('Devices');
   const query = params.get('q') ?? '';
   const status = OPTIONS.find((o) => o.value === params.get('status'))?.value ?? 'all';
 
@@ -44,7 +49,10 @@ export function DevicesPage() {
           <p>No devices match your search and filter.</p>
           <button
             type="button"
-            onClick={() => setParams({}, { replace: true })}
+            onClick={() => {
+              setParams({}, { replace: true });
+              search.current?.focus();
+            }}
             className="mt-3 underline"
           >
             Clear filters
@@ -63,6 +71,7 @@ export function DevicesPage() {
         <label className="flex-1 basis-60 text-sm">
           <span className="mb-1 block font-medium">Search</span>
           <input
+            ref={search}
             type="search"
             value={query}
             onChange={(event) => setParam('q', event.target.value)}
