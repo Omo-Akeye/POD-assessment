@@ -1,4 +1,4 @@
-import type { ConnectivityStatus } from '@/domain/types';
+import type { ConnectivityStatus, Device } from '@/domain/types';
 
 export type StatusFilter = ConnectivityStatus | 'all';
 
@@ -51,4 +51,22 @@ export function summariseSites(
       counts: countByStatus(statuses),
     }))
     .toSorted((a, b) => b.total - b.counts.online - (a.total - a.counts.online));
+}
+
+/** Moves last-seen times forward only, so a late event cannot make a device look stale. */
+export function applyLastSeen(
+  devices: readonly Device[],
+  seen: readonly { deviceId: string; lastSeenAt: string }[]
+): Device[] {
+  const newest = new Map<string, string>();
+  for (const { deviceId, lastSeenAt } of seen) {
+    // Timestamps are normalised to UTC when they arrive, so they compare as text.
+    if (lastSeenAt > (newest.get(deviceId) ?? '')) newest.set(deviceId, lastSeenAt);
+  }
+  return devices.map((device) => {
+    const lastSeenAt = newest.get(device.id);
+    return lastSeenAt && lastSeenAt > (device.lastSeenAt ?? '')
+      ? { ...device, lastSeenAt }
+      : device;
+  });
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { deriveAlerts } from '@/domain/alerts';
 import { buildChartSeries } from '@/domain/chart';
 import { DEFAULT_CONFIG } from '@/domain/config';
-import { countByStatus, filterDevices, summariseSites } from '@/domain/devices';
+import { applyLastSeen, countByStatus, filterDevices, summariseSites } from '@/domain/devices';
 import { formatReading, formatRelativeTime } from '@/domain/format';
 import { cleanSeries, groupSeries, toChartPoints } from '@/domain/series';
 import { deriveStatus } from '@/domain/status';
@@ -132,6 +132,15 @@ describe('devices', () => {
       { site: 'Ibadan', total: 1, counts: { online: 0, stale: 0, offline: 1 } },
       { site: 'Lagos', total: 1, counts: { online: 1, stale: 0, offline: 0 } },
     ]);
+  });
+
+  it('ignores a late event that is older than the current last-seen time', () => {
+    const current = [device({ lastSeenAt: ago(1) })];
+    const seen = (minutes: number) => ({ deviceId: 'd1', lastSeenAt: ago(minutes) });
+
+    expect(applyLastSeen(current, [seen(5)])[0].lastSeenAt).toBe(ago(1));
+    expect(applyLastSeen(current, [seen(0), seen(3)])[0].lastSeenAt).toBe(ago(0));
+    expect(applyLastSeen([device({ lastSeenAt: null })], [seen(3)])[0].lastSeenAt).toBe(ago(3));
   });
 
   it('counts statuses', () => {

@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext, useEffect, useMemo, useState
 
 import { useQueryClient } from '@tanstack/react-query';
 
+import { applyLastSeen } from '@/domain/devices';
 import { mergeReadings } from '@/domain/series';
 import type { Device, Reading } from '@/domain/types';
 import { queryKeys } from '@/hooks/queries';
@@ -37,12 +38,9 @@ export function LiveFeedProvider({ children }: { children: ReactNode }) {
         queryKeys.readings,
         (current) => current && mergeReadings(current, readings, MAX_READINGS)
       );
-      const lastSeen = new Map(seen.map((s) => [s.deviceId, s.lastSeenAt]));
-      queryClient.setQueryData<Device[]>(queryKeys.devices, (current) =>
-        current?.map((device) => {
-          const lastSeenAt = lastSeen.get(device.id);
-          return lastSeenAt ? { ...device, lastSeenAt } : device;
-        })
+      queryClient.setQueryData<Device[]>(
+        queryKeys.devices,
+        (current) => current && applyLastSeen(current, seen)
       );
       const receivedAt = Date.now();
       setNow(receivedAt);
