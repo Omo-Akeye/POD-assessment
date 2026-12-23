@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { startTransition, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import { RadioTower, Search, SearchX } from 'lucide-react';
 import { useSearchParams } from 'react-router';
@@ -19,13 +19,15 @@ export function DevicesPage() {
   const search = useRef<HTMLInputElement>(null);
   usePageTitle('Devices');
   const query = params.get('q') ?? '';
+  const [pending, setPending] = useState<string | null>(null);
+  const draft = pending ?? query;
   const status = parseStatus(params.get('status'));
 
   function setParam(key: 'q' | 'status', value: string) {
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
-        if (value && value !== 'all') next.set(key, value);
+        if (value && !(key === 'status' && value === 'all')) next.set(key, value);
         else next.delete(key);
         return next;
       },
@@ -33,7 +35,28 @@ export function DevicesPage() {
     );
   }
 
-  const rows = data ? filterDevices(data.rows, query, status) : [];
+  // The router updates the URL in a transition. Dropping the draft in one too keeps the
+  // input from showing the old search in between.
+  function releaseDraft() {
+    startTransition(() => setPending(null));
+  }
+
+  // Read the latest status without restarting the timer when a tab changes.
+  const commitSearch = useEffectEvent(() => {
+    setParam('q', draft);
+    releaseDraft();
+  });
+
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(commitSearch, 300);
+    return () => clearTimeout(timer);
+  }, [pending]);
+
+  const rows = useMemo(
+    () => (data ? filterDevices(data.rows, query, status) : []),
+    [data, query, status]
+  );
   const counts = data && {
     all: data.rows.length,
     ...countByStatus(data.rows.map((row) => row.connectivity)),
@@ -48,7 +71,9 @@ export function DevicesPage() {
         <button
           type="button"
           onClick={() => {
+            setPending('');
             setParams({}, { replace: true });
+            releaseDraft();
             search.current?.focus();
           }}
           className="mt-3 rounded-lg px-3 py-1.5 text-sm font-semibold text-brand hover:bg-brand-soft"
@@ -76,8 +101,15 @@ export function DevicesPage() {
               <input
                 ref={search}
                 type="search"
-                value={query}
-                onChange={(event) => setParam('q', event.target.value)}
+                value={draft}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPending(value);
+                  if (!value) {
+                    setParam('q', '');
+                    releaseDraft();
+                  }
+                }}
                 placeholder="Search by name, ID or site"
                 className="w-full rounded-xl border border-line bg-white py-2.5 pr-3 pl-9 text-sm placeholder:text-muted"
               />
