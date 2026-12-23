@@ -1,8 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { FlaskConical, LayoutDashboard, Pause, Play, RadioTower } from 'lucide-react';
+import {
+  FlaskConical,
+  LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pause,
+  Play,
+  RadioTower,
+} from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
+import { DEFAULT_CONFIG } from '@/domain/config';
 import { useLiveFeed } from '@/state/live';
 
 const NAV = [
@@ -10,20 +19,35 @@ const NAV = [
   { to: '/devices', label: 'Devices', icon: RadioTower },
 ];
 
-function Brand({ className }: { className: string }) {
+const COLLAPSED_KEY = 'sidebar-collapsed';
+
+function Brand({ className, iconOnly = false }: { className: string; iconOnly?: boolean }) {
   return (
     <p className={`items-center gap-3 font-semibold ${className}`}>
       <img src="/pod-mark.png" alt="" width={36} height={36} className="size-9" />
-      POD Operations
+      <span className={iconOnly ? 'sr-only' : ''}>POD Operations</span>
     </p>
   );
 }
 
-/** A sidebar on desktop. The same links become a bottom tab bar on phones. */
+/** A sidebar on desktop, which can collapse to icons. On phones it is a bottom tab bar. */
 function Sidebar() {
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true');
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+
+  function toggle() {
+    localStorage.setItem(COLLAPSED_KEY, String(!collapsed));
+    setCollapsed(!collapsed);
+  }
+
   return (
-    <aside className="fixed inset-x-0 bottom-0 z-20 bg-sidebar pb-[env(safe-area-inset-bottom)] text-white md:sticky md:inset-auto md:top-0 md:h-screen md:w-60 md:shrink-0 md:pb-0">
-      <Brand className="hidden h-20 border-b border-dashed border-sidebar-active px-6 md:flex" />
+    <aside
+      className={`fixed inset-x-0 bottom-0 z-20 bg-sidebar pb-[env(safe-area-inset-bottom)] text-white motion-reduce:transition-none md:sticky md:inset-auto md:top-0 md:flex md:h-screen md:shrink-0 md:flex-col md:pb-0 md:transition-[width] ${collapsed ? 'md:w-20' : 'md:w-60'}`}
+    >
+      <Brand
+        iconOnly={collapsed}
+        className="hidden h-20 shrink-0 overflow-hidden border-b border-dashed border-sidebar-active px-5.5 whitespace-nowrap md:flex"
+      />
       <nav aria-label="Main" className="p-2 md:p-4">
         <ul className="flex gap-1 md:flex-col">
           {NAV.map(({ to, label, icon: Icon }) => (
@@ -31,21 +55,44 @@ function Sidebar() {
               <NavLink
                 to={to}
                 end={to === '/'}
+                title={collapsed ? label : undefined}
                 className="flex flex-col items-center gap-1 rounded-xl px-4 py-2 text-xs font-medium text-sidebar-text outline-white transition hover:text-white aria-[current=page]:bg-sidebar-active aria-[current=page]:text-white md:flex-row md:gap-3 md:py-2.5 md:text-sm"
               >
-                <Icon aria-hidden="true" className="size-5" />
-                {label}
+                <Icon aria-hidden="true" className="size-5 shrink-0" />
+                <span className={collapsed ? 'md:sr-only' : ''}>{label}</span>
               </NavLink>
             </li>
           ))}
         </ul>
       </nav>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        className="m-4 mt-auto hidden items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-sidebar-text outline-white transition hover:bg-sidebar-active hover:text-white md:flex"
+      >
+        <ToggleIcon aria-hidden="true" className="size-5 shrink-0" />
+        {!collapsed && 'Collapse'}
+      </button>
     </aside>
   );
 }
 
+/** Reports when data really arrived, so a dead stream cannot look healthy. */
+function describeFeed(lastDataAt: number | null, now: number, paused: boolean) {
+  if (lastDataAt === null) return { label: paused ? 'Paused' : 'Waiting for data', live: false };
+  const time = new Date(lastDataAt).toLocaleTimeString('en-GB');
+  if (paused) return { label: `Paused, last data ${time}`, live: false };
+  if (now - lastDataAt >= DEFAULT_CONFIG.staleAfterMs) {
+    return { label: `No new data since ${time}`, live: false };
+  }
+  return { label: `Last data ${time}`, live: true };
+}
+
 function Topbar() {
-  const { paused, togglePaused, now } = useLiveFeed();
+  const { paused, togglePaused, now, lastDataAt } = useLiveFeed();
+  const feed = describeFeed(lastDataAt, now, paused);
   const action = paused ? 'Resume live feed' : 'Pause live feed';
   const Icon = paused ? Play : Pause;
 
@@ -55,16 +102,14 @@ function Topbar() {
         <Brand className="flex md:hidden" />
         <p className="order-last flex w-full items-center gap-2 text-sm text-muted md:order-none md:w-auto">
           <span aria-hidden="true" className="relative flex size-2.5">
-            {!paused && (
+            {feed.live && (
               <span className="absolute inset-0 rounded-full bg-online opacity-60 motion-safe:animate-ping" />
             )}
             <span
-              className={`relative size-2.5 rounded-full ${paused ? 'bg-stale' : 'bg-online'}`}
+              className={`relative size-2.5 rounded-full ${feed.live ? 'bg-online' : 'bg-stale'}`}
             />
           </span>
-          <span className="tabular-nums">
-            {paused ? 'Paused at' : 'Updated'} {new Date(now).toLocaleTimeString('en-GB')}
-          </span>
+          <span className="tabular-nums">{feed.label}</span>
           <span className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand md:ml-2">
             <FlaskConical aria-hidden="true" className="size-3.5" />
             Simulated data

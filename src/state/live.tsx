@@ -14,6 +14,8 @@ const CLOCK_MS = 5000;
 interface LiveFeed {
   /** The time the screen is showing. It stops while the feed is paused. */
   now: number;
+  /** When data last arrived. Unlike `now`, it stands still if the stream goes quiet. */
+  lastDataAt: number | null;
   paused: boolean;
   togglePaused: () => void;
 }
@@ -25,6 +27,7 @@ export function LiveFeedProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [paused, setPaused] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [lastDataAt, setLastDataAt] = useState<number | null>(null);
 
   useEffect(() => {
     if (paused) return;
@@ -41,7 +44,9 @@ export function LiveFeedProvider({ children }: { children: ReactNode }) {
           return lastSeenAt ? { ...device, lastSeenAt } : device;
         })
       );
-      setNow(Date.now());
+      const receivedAt = Date.now();
+      setNow(receivedAt);
+      if (readings.length > 0) setLastDataAt(receivedAt);
     });
     const clock = setInterval(() => setNow(Date.now()), CLOCK_MS);
 
@@ -52,8 +57,8 @@ export function LiveFeedProvider({ children }: { children: ReactNode }) {
   }, [api, queryClient, paused]);
 
   const value = useMemo(
-    () => ({ now, paused, togglePaused: () => setPaused((current) => !current) }),
-    [now, paused]
+    () => ({ now, lastDataAt, paused, togglePaused: () => setPaused((current) => !current) }),
+    [now, lastDataAt, paused]
   );
 
   return <LiveContext value={value}>{children}</LiveContext>;

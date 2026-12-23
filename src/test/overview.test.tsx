@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { open, setupApp } from '@/test/app';
+import { mock, open, setupApp } from '@/test/app';
 
 setupApp();
 
 describe('overview', () => {
-  it('acknowledging an alert lowers the attention count', async () => {
+  it('acknowledging an alert lowers the active count', async () => {
     open('/');
-    const card = await screen.findByRole('link', { name: /Alerts needing attention/ });
+    const card = await screen.findByRole('link', { name: /Active alerts/ });
     const before = Number(card.textContent.replace(/\D/g, ''));
 
     await userEvent.click(screen.getAllByRole('button', { name: /^Acknowledge alert/ })[0]);
@@ -22,9 +22,45 @@ describe('live feed', () => {
   it('can be paused and resumed', async () => {
     open('/');
     await userEvent.click(screen.getByRole('button', { name: 'Pause live feed' }));
-    expect(screen.getByText(/^Paused at/)).toBeDefined();
+    expect(screen.getByText(/^Paused/)).toBeDefined();
 
     await userEvent.click(screen.getByRole('button', { name: 'Resume live feed' }));
-    expect(screen.getByText(/^Updated/)).toBeDefined();
+    expect(await screen.findByText(/^Last data/)).toBeDefined();
+  });
+
+  it('says so when the stream goes quiet, instead of showing the current time', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-01-01T12:00:00.000Z') });
+    const time = new Date().toLocaleTimeString('en-GB');
+    open('/', {
+      ...mock(),
+      subscribe: (listener) => {
+        const reading = {
+          deviceId: 'POD-001',
+          parameter: 'ph' as const,
+          value: 7,
+          unit: 'pH',
+          recordedAt: new Date().toISOString(),
+        };
+        const timer = setTimeout(() => listener({ readings: [reading], seen: [] }), 0);
+        return () => clearTimeout(timer);
+      },
+    });
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(screen.getByText(`Last data ${time}`)).toBeDefined();
+    await act(() => vi.advanceTimersByTimeAsync(70_000));
+    expect(screen.getByText(`No new data since ${time}`)).toBeDefined();
+  });
+});
+
+describe('sidebar', () => {
+  it('collapses, keeps its link names and remembers the choice', async () => {
+    const { unmount } = open('/');
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(screen.getByRole('link', { name: 'Devices' })).toBeDefined();
+
+    unmount();
+    open('/');
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeDefined();
   });
 });

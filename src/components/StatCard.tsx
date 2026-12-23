@@ -6,7 +6,7 @@ interface Props {
   value: number;
   caption: string;
   icon: LucideIcon;
-  /** Background class of the icon tile. */
+  /** Background and icon colour classes of the tile. */
   tile: string;
   to: string;
 }
@@ -18,9 +18,7 @@ export function StatCard({ label, value, caption, icon: Icon, tile, to }: Props)
     <>
       <span className="flex items-start justify-between gap-2">
         <span className="text-sm font-medium text-muted">{label} </span>
-        <span
-          className={`grid size-10 shrink-0 place-items-center rounded-xl text-white shadow-[inset_0_6px_8px_#ffffff40] ${tile}`}
-        >
+        <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tile}`}>
           <Icon aria-hidden="true" className="size-5" />
         </span>
       </span>
