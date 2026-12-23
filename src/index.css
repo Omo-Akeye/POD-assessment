@@ -1,9 +1,50 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/onest';
 
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+/* Brand colours come from the POD logo. Use the class (bg-brand), never the hex value. */
+@theme {
+  --font-sans: 'Onest Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand: #5b21c4;
+  --color-brand-strong: #4a13a0;
+  --color-brand-soft: #f1ebfd;
+  --color-sidebar: #1c0b3d;
+  --color-sidebar-active: #3b1a7a;
+  --color-sidebar-text: #c3b5e2;
+
+  --color-canvas: #f7f6fa;
+  --color-ink: #17121f;
+  --color-muted: #625c70;
+  --color-line: #e8e5ef;
+
+  /* Marks and tiles. */
+  --color-online: #0f9d63;
+  --color-stale: #f0a020;
+  --color-offline: #d92d4b;
+  /* The same states as text on their soft backgrounds (at least 4.5:1). */
+  --color-online-text: #0a6640;
+  --color-online-soft: #e3f7ee;
+  --color-stale-text: #8a4b00;
+  --color-stale-soft: #fef3dc;
+  --color-offline-text: #a8173a;
+  --color-offline-soft: #fdeaee;
 }
 
-:focus-visible {
-  @apply outline-2 outline-offset-2 outline-blue-700;
+@layer base {
+  body {
+    @apply bg-canvas text-ink antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+
+  /* Focus moves here on page change. It is not a control, so it needs no ring. */
+  main:focus-visible {
+    outline: none;
+  }
 }
