@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { deriveAlerts } from '@/domain/alerts';
+import { buildChartSeries } from '@/domain/chart';
 import { DEFAULT_CONFIG } from '@/domain/config';
 import { countByStatus, filterDevices } from '@/domain/devices';
 import { formatReading, formatRelativeTime } from '@/domain/format';
@@ -57,6 +58,19 @@ describe('series', () => {
   it('inserts a gap where data is missing', () => {
     const points = toChartPoints([reading(30, 20), reading(1, 21)], 5 * 60_000);
     expect(points.map((p) => p.value)).toEqual([20, null, 21]);
+  });
+});
+
+describe('buildChartSeries', () => {
+  it('keeps one unit and drops readings older than the window', () => {
+    const chart = buildChartSeries(
+      [reading(200, 20), reading(3, 70, '°F'), reading(2, 21), reading(1, 22)],
+      NOW,
+      120 * 60_000,
+      5 * 60_000
+    );
+    expect(chart.readings.map((r) => r.value)).toEqual([21, 22]);
+    expect(chart).toMatchObject({ unit: '°C', excluded: 1 });
   });
 });
 

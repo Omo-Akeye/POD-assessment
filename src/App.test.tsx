@@ -22,10 +22,22 @@ const rowNames = () =>
     .getAllByRole('rowheader')
     .map((cell) => within(cell).getByRole('link').textContent);
 
-beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => {}));
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  // jsdom cannot measure layout, which the chart asks for.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('device list', () => {
@@ -72,5 +84,39 @@ describe('overview', () => {
 
     await userEvent.click(screen.getAllByRole('button', { name: /^Acknowledge alert/ })[0]);
     expect(Number(card.textContent.replace(/\D/g, ''))).toBe(before - 1);
+  });
+});
+
+describe('device detail', () => {
+  it('opens on the parameter with a problem and can switch', { timeout: 20_000 }, async () => {
+    open('/devices/POD-002');
+    const picker = within(await screen.findByRole('group', { name: 'Parameter to chart' }));
+    const isPressed = (name: string) =>
+      picker.getByRole('button', { name }).getAttribute('aria-pressed');
+
+    expect(isPressed('Dissolved oxygen')).toBe('true');
+    await userEvent.click(picker.getByRole('button', { name: 'Battery level' }));
+    expect(isPressed('Battery level')).toBe('true');
+  });
+
+  it('explains when a device has no readings', async () => {
+    open('/devices/POD-010');
+    expect(await screen.findByText('This device has not sent any readings.')).toBeDefined();
+  });
+
+  it('handles an unknown device ID', async () => {
+    open('/devices/nope');
+    expect(await screen.findByRole('heading', { name: 'Device not found' })).toBeDefined();
+  });
+});
+
+describe('live feed', () => {
+  it('can be paused and resumed', async () => {
+    open('/');
+    await userEvent.click(screen.getByRole('button', { name: 'Pause live feed' }));
+    expect(screen.getByText(/^Paused at/)).toBeDefined();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Resume live feed' }));
+    expect(screen.getByText(/^Updated/)).toBeDefined();
   });
 });
