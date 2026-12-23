@@ -3,6 +3,7 @@ import {
   type DotItemDotProps,
   Line,
   LineChart,
+  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -28,7 +29,7 @@ const formatTime = (time: number) =>
 function isolatedDot(points: SeriesPoint[]) {
   return ({ cx, cy, index, key }: DotItemDotProps) =>
     points[index - 1]?.value == null && points[index + 1]?.value == null ? (
-      <circle key={key} cx={cx} cy={cy} r={3} fill="#1d4ed8" />
+      <circle key={key} cx={cx} cy={cy} r={3} fill="var(--color-brand)" />
     ) : (
       <g key={key} />
     );
@@ -50,11 +51,19 @@ export default function TelemetryChart({ points, unit, threshold, from, to }: Pr
   const low = Math.min(...values);
   const high = Math.max(...values);
   const padding = (high - low) * 0.1 || 1;
+  const bottom = Math.floor(low - padding);
+  const top = Math.ceil(high + padding);
+  const axis = {
+    fontSize: 12,
+    tickLine: false,
+    axisLine: false,
+    tick: { fill: 'var(--color-muted)' },
+  };
 
   return (
     <ResponsiveContainer width="100%" height={300}>
       <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-        <CartesianGrid stroke="#e2e8f0" />
+        <CartesianGrid stroke="var(--color-line)" vertical={false} />
         <XAxis
           dataKey="time"
           type="number"
@@ -62,34 +71,48 @@ export default function TelemetryChart({ points, unit, threshold, from, to }: Pr
           domain={[from, to]}
           allowDataOverflow
           tickFormatter={formatTime}
-          minTickGap={32}
-          fontSize={12}
+          minTickGap={40}
+          {...axis}
         />
-        <YAxis
-          domain={[Math.floor(low - padding), Math.ceil(high + padding)]}
-          width={44}
-          fontSize={12}
-        />
+        <YAxis domain={[bottom, top]} width={44} {...axis} />
         <Tooltip
           labelFormatter={(time) => formatTime(Number(time))}
+          contentStyle={{
+            borderRadius: 12,
+            border: '1px solid var(--color-line)',
+            boxShadow: '0 8px 24px rgb(23 18 31 / 0.08)',
+            fontSize: 13,
+          }}
+          itemStyle={{ color: 'var(--color-ink)', fontWeight: 600 }}
           formatter={(value) => [`${String(value)} ${unit}`, 'Reading']}
         />
+        {/* The tinted bands are outside the limits. */}
+        {limits.map(({ label, value }) => (
+          <ReferenceArea
+            key={`${label} band`}
+            y1={label === 'Minimum' ? bottom : value}
+            y2={label === 'Minimum' ? value : top}
+            fill="var(--color-offline)"
+            fillOpacity={0.06}
+          />
+        ))}
         {limits.map((limit) => (
           <ReferenceLine
             key={limit.label}
             y={limit.value}
-            stroke="#b91c1c"
+            stroke="var(--color-offline)"
             strokeDasharray="6 4"
             label={{
               value: `${limit.label} ${limit.value}`,
-              fontSize: 11,
+              fontSize: 12,
+              fill: 'var(--color-offline-text)',
               position: 'insideTopLeft',
             }}
           />
         ))}
         <Line
           dataKey="value"
-          stroke="#1d4ed8"
+          stroke="var(--color-brand)"
           strokeWidth={2}
           dot={isolatedDot(points)}
           connectNulls={false}
